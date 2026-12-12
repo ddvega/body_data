@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowUpRight, CalendarDays, Check, ChevronRight, Download, GitBranch, LayoutDashboard, MoveHorizontal, Ruler, SlidersHorizontal, Table2 } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import csv from '../data/measurements.csv?raw';
-import { HEIGHT_INCHES, dimensions, favorites, fmt, longDate, metrics, normalized, parseMeasurements, points, ratioPoints, shortDate, signed, summarize } from './model';
+import { HEIGHT_INCHES, changeTone, dimensions, favorites, fmt, longDate, metrics, normalized, parseMeasurements, points, ratioPoints, shortDate, signed, summarize } from './model';
 import type { Entry, MetricId, Point, RatioId } from './model';
 import BodyFigure from './BodyFigure';
 
@@ -50,8 +50,9 @@ function TrendChart({ series, percent = false, ratio = false }: { series: Series
   </div>;
 }
 
-function Change({ value, unit = '%' }: { value: number | null; unit?: string }) {
-  return <span className={`change ${value == null || value === 0 ? 'flat' : value < 0 ? 'down' : 'up'}`}>
+function Change({ value, unit = '%', metric }: { value: number | null; unit?: string; metric?: MetricId }) {
+  const tone = metric ? `tone-${changeTone(metric, value)}` : value == null || value === 0 ? 'flat' : value < 0 ? 'down' : 'up';
+  return <span className={`change ${tone}`}>
     {value != null && value !== 0 && (value < 0 ? <ArrowDownRight size={13} /> : <ArrowUpRight size={13} />)}
     {signed(value, 1)}{value == null ? '' : unit}
   </span>;
@@ -106,7 +107,7 @@ function Dashboard({ all }: { all: Entry[] }) {
         <div className="section-title"><h2>At a glance</h2><span>{rows.length} check-ins in selected range</span></div>
         <section className="metric-grid" aria-label="Measurement summary">{metrics.map(m => {
           const data = points(rows, m.id), s = summarize(data);
-          return <article className="metric-card" key={m.id}><div className="metric-label"><span className="color-dot" style={{ background: m.color }} />{m.label}</div><div className="metric-main"><div className="metric-value">{fmt(s?.last.value)} <span>{m.unit}</span></div><Spark data={data} color={m.color} /></div><div className="metric-footer"><Change value={s && s.count > 1 ? s.pct : null} /><span>{s && s.count > 1 ? `${signed(s.delta)} ${m.unit} total` : 'Need two check-ins'}</span></div>{s && (s.first.date !== start || s.last.date !== end) && <div className="coverage">{shortDate(s.first.date)} – {shortDate(s.last.date)}</div>}</article>;
+          return <article className="metric-card" key={m.id}><div className="metric-label"><span className="color-dot" style={{ background: m.color }} />{m.label}</div><div className="metric-main"><div className="metric-value">{fmt(s?.last.value)} <span>{m.unit}</span></div><Spark data={data} color={m.color} /></div><div className="metric-footer"><Change metric={m.id} value={s && s.count > 1 ? s.pct : null} /><span>{s && s.count > 1 ? `${signed(s.delta)} ${m.unit} total` : 'Need two check-ins'}</span></div>{s && (s.first.date !== start || s.last.date !== end) && <div className="coverage">{shortDate(s.first.date)} – {shortDate(s.last.date)}</div>}</article>;
         })}</section>
         <BodyFigure rows={rows} />
         <section className="panel trends-panel"><div className="panel-header"><div><h2>Trends over time</h2><p>{percent ? 'Percentage change from each measurement’s first available value.' : 'Actual measurements. Weight in lb; circumferences in inches.'}</p></div><div className="segmented" aria-label="Chart scale"><button aria-pressed={percent} className={percent ? 'selected' : ''} onClick={() => setPercent(true)}>% change</button><button aria-pressed={!percent} className={!percent ? 'selected' : ''} onClick={() => setPercent(false)}>Actual</button></div></div>
@@ -119,10 +120,10 @@ function Dashboard({ all }: { all: Entry[] }) {
           const data = ratioPoints(rows, f.a, f.b), s = summarize(data);
           return <button className="ratio-card" key={f.name} onClick={() => goRatio(f.a, f.b)}><div className="ratio-card-heading">{f.name}<ChevronRight size={15} /></div><div className="ratio-card-main"><strong>{fmt(s?.last.value, 3)}</strong><Spark data={data} color="#199c86" /></div><div className="ratio-card-footer">{s ? <><Change value={s.count > 1 ? s.pct : null} /><span>{shortDate(s.first.date)} – {shortDate(s.last.date)}</span></> : <span>No paired measurements</span>}</div></button>;
         })}</section>
-        <section className="panel"><div className="panel-header"><div><h2>Change, check-in by check-in</h2><p>Percentage change from the previous entry. Color shows direction, not good or bad.</p></div><SlidersHorizontal size={18} className="muted" /></div><div className="table-wrap"><table className="heatmap"><thead><tr><th>Measurement</th>{rows.slice(1).map(r => <th key={r.date}>{shortDate(r.date)}</th>)}</tr></thead><tbody>{metrics.map(m => <tr key={m.id}><th>{m.short}</th>{rows.slice(1).map((r, i) => {
+        <section className="panel"><div className="panel-header"><div><h2>Change, check-in by check-in</h2><p>Percentage change from the previous entry. Green is progress, red is a step back, blue is no change.</p></div><SlidersHorizontal size={18} className="muted" /></div><div className="table-wrap"><table className="heatmap"><thead><tr><th>Measurement</th>{rows.slice(1).map(r => <th key={r.date}>{shortDate(r.date)}</th>)}</tr></thead><tbody>{metrics.map(m => <tr key={m.id}><th>{m.short}</th>{rows.slice(1).map((r, i) => {
           const current = r[m.id], prev = rows[i][m.id];
           const value = current !== null && prev !== null ? (current / prev - 1) * 100 : null;
-          return <td key={r.date}><span className={`heat-cell ${value === null || value === 0 ? 'neutral' : value < 0 ? 'negative' : 'positive'}`} style={{ opacity: value === null ? 0.6 : 1 }} title={`${m.label}, ${longDate(r.date)}: ${fmt(current)} ${m.unit}; previous entry: ${fmt(prev)} ${m.unit}`}>{signed(value, 1)}{value === null ? '' : '%'}</span></td>;
+          return <td key={r.date}><span className={`heat-cell tone-${changeTone(m.id, value)}`} style={{ opacity: value === null ? 0.6 : 1 }} title={`${m.label}, ${longDate(r.date)}: ${fmt(current)} ${m.unit}; previous entry: ${fmt(prev)} ${m.unit}`}>{signed(value, 1)}{value === null ? '' : '%'}</span></td>;
         })}</tr>)}</tbody></table></div>{rows.length < 2 && <p className="empty-note">Select at least two dates to see changes.</p>}</section>
       </>}
 
@@ -142,7 +143,7 @@ function Dashboard({ all }: { all: Entry[] }) {
       {tab === 'compare' && <>
         <section className="panel"><div className="panel-header"><div><h2>Choose your checkpoints</h2><p>Exact measurements on each date, with rates calculated using elapsed days.</p></div><span className="badge">{days} days apart</span></div><div className="compare-selects"><label>From<select value={fromDate} onChange={e => setFromDate(e.target.value)}>{all.filter(r => r.date <= toDate).map(r => <option key={r.date} value={r.date}>{longDate(r.date)}</option>)}</select></label><ChevronRight size={20} className="muted" /><label>To<select value={toDate} onChange={e => setToDate(e.target.value)}>{all.filter(r => r.date >= fromDate).map(r => <option key={r.date} value={r.date}>{longDate(r.date)}</option>)}</select></label></div><div className="table-wrap"><table className="compare-table"><thead><tr><th>Measurement</th><th>{shortDate(from.date)}</th><th>{shortDate(to.date)}</th><th>Total change</th><th>Change %</th><th>Per week</th></tr></thead><tbody>{metrics.map(m => {
           const x = from[m.id], y = to[m.id], delta = x !== null && y !== null ? y - x : null;
-          return <tr key={m.id}><th><span className="color-dot" style={{ background: m.color }} />{m.label}<small>{m.unit}</small></th><td>{fmt(x)}</td><td className="strong-number">{fmt(y)}</td><td>{signed(delta)}{delta === null ? '' : ` ${m.unit}`}</td><td><Change value={delta !== null && x !== null ? delta / x * 100 : null} /></td><td>{signed(delta !== null && days > 0 ? delta / days * 7 : null)}</td></tr>;
+          return <tr key={m.id}><th><span className="color-dot" style={{ background: m.color }} />{m.label}<small>{m.unit}</small></th><td>{fmt(x)}</td><td className="strong-number">{fmt(y)}</td><td>{signed(delta)}{delta === null ? '' : ` ${m.unit}`}</td><td><Change metric={m.id} value={delta !== null && x !== null ? delta / x * 100 : null} /></td><td>{signed(delta !== null && days > 0 ? delta / days * 7 : null)}</td></tr>;
         })}</tbody></table></div></section>
         <section className="panel"><div className="panel-header"><div><h2>Proportions between checkpoints</h2><p>A ratio requires both measurements on each selected date.</p></div></div><div className="table-wrap"><table><thead><tr><th>Ratio</th><th>{shortDate(from.date)}</th><th>{shortDate(to.date)}</th><th>Change %</th></tr></thead><tbody>{favorites.map(f => {
           const x = ratioPoints([from], f.a, f.b)[0].value, y = ratioPoints([to], f.a, f.b)[0].value;

@@ -11,6 +11,15 @@ export const metrics = [
   { id: 'glutes', label: 'Glutes', short: 'Glutes', header: 'Glutes (in)', unit: 'in', color: '#b27b64' },
 ] as const;
 export type MetricId = typeof metrics[number]['id'];
+
+/** Metrics where going down is progress; for every other metric, going up is progress. */
+export const lowerIsBetter: ReadonlySet<MetricId> = new Set(['weight', 'waist']);
+export type Tone = 'good' | 'bad' | 'flat' | 'none';
+export function changeTone(id: MetricId, change: number | null): Tone {
+  if (change == null) return 'none';
+  if (change === 0) return 'flat';
+  return (change < 0) === lowerIsBetter.has(id) ? 'good' : 'bad';
+}
 export type RatioId = Exclude<MetricId, 'weight'> | 'height';
 export type Entry = { date: string; time: number } & Record<MetricId, number | null>;
 export type Point = { time: number; date: string; value: number | null };

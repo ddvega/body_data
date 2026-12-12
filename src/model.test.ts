@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalized, parseMeasurements, points, ratioPoints, summarize } from './model.ts';
+import { changeTone, normalized, parseMeasurements, points, ratioPoints, summarize } from './model.ts';
 
 const fixture = `Date,Weight (lb),Waist at navel (in),Shoulders (in),Right arm (in),Right forearm (in),Right quad (in),Right calf (in),Glutes (in)
 2026-10-02,213,39,50.75,16,12.5,22,14.5,
@@ -61,5 +61,19 @@ describe('measurement parsing and calculations', () => {
   it('supports a single observation without manufacturing a weekly rate', () => {
     assert.equal(summarize(points(rows.slice(0, 1), 'weight'))!.weekly, null);
     assert.equal(summarize([]), null);
+  });
+});
+
+describe('changeTone', () => {
+  it('treats a decrease as progress for weight and waist only', () => {
+    assert.equal(changeTone('weight', -1.2), 'good');
+    assert.equal(changeTone('waist', 0.5), 'bad');
+    assert.equal(changeTone('arm', -0.5), 'bad');
+    assert.equal(changeTone('shoulders', 1), 'good');
+  });
+  it('marks no change as flat and missing data as none', () => {
+    assert.equal(changeTone('weight', 0), 'flat');
+    assert.equal(changeTone('calf', 0), 'flat');
+    assert.equal(changeTone('glutes', null), 'none');
   });
 });

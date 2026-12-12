@@ -395,6 +395,23 @@ main {
   color:#8993a6;
   background:#f2f4f8;
 }
+/* Measurement changes: colored by whether the change is progress for that metric. */
+.tone-good {
+  color:#168871;
+  background:#eaf7f2;
+}
+.tone-bad {
+  color:#c0392f;
+  background:#fdeeec;
+}
+.tone-flat {
+  color:#2f6bd1;
+  background:#eaf1fd;
+}
+.tone-none {
+  color:#a2abbb;
+  background:#f4f6f9;
+}
 .coverage {
   font-size:.6rem;
   margin-top:6px;
